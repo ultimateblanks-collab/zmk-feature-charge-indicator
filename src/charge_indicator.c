@@ -7,7 +7,7 @@
 // - Works with rgbled_adapter OR with custom DT that defines led-red/green/blue aliases; if aliases are absent, LED control is skipped safely.
 // - Split-friendly: run the same code on both halves; each side reads and shows its own charging state.
 // - No heap usage: uses a static thread to gently re-apply charging state only while charging.
-//
+// forked_stable_2025/12/13
 
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>

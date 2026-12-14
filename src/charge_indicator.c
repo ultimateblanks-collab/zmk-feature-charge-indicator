@@ -162,12 +162,19 @@ static void apply_charging_color(bool charging)
 }
 
 /* IRQ handler: short debounce -> read raw -> update state -> apply behavior. */
-static void chg_handler(const struct device *port, struct gpio_callback *cb, uint32_t pins)
+/* Debounce + apply in the system workqueue; never sleep in the GPIO ISR callback. */
+static void chg_work_cb(struct k_work *work)
 {
-    k_sleep(K_MSEC(8));
     bool charging = read_charging();
     atomic_set(&is_charging, charging);
     apply_charging_color(charging);
+}
+static K_WORK_DELAYABLE_DEFINE(chg_work, chg_work_cb);
+
+/* IRQ handler (ISR context): only schedule the debounced work. */
+static void chg_handler(const struct device *port, struct gpio_callback *cb, uint32_t pins)
+{
+    k_work_reschedule(&chg_work, K_MSEC(8));
 }
 
 /* Battery state changed event handler: update LED color if charging. */
@@ -272,7 +279,7 @@ static int charge_indicator_init(void)
                                   chg_maint_stack, K_THREAD_STACK_SIZEOF(chg_maint_stack),
                                   (k_thread_entry_t)charging_maint_task,
                                   NULL, NULL, NULL,
-                                  K_LOWEST_THREAD_PRIO, 0, K_NO_WAIT);
+                                  K_LOWEST_APPLICATION_THREAD_PRIO, 0, K_NO_WAIT);
     k_thread_name_set(tid, "chg_maint");
 
     LOG_INF("Charge indicator init: pin=%d, charging=%d, tid=%p", CHG_PIN_NUM, charging_init, tid);
